@@ -1,24 +1,22 @@
-
 name: MARS Planning Lead Generation
 
 on:
   workflow_dispatch:
   schedule:
-    # Bangladesh time: 08:17, 14:17, 20:17
+    # Bangladesh time (UTC+6): 08:00, 14:00, 20:00
     - cron: "17 2,8,14 * * *"
 
 permissions:
   contents: read
 
 concurrency:
-  group: mars-planning-lead-generation
+  group: mars-builders-lead-generation
   cancel-in-progress: false
 
 jobs:
   collect-public-leads:
     runs-on: ubuntu-latest
     timeout-minutes: 12
-
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -32,9 +30,9 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Run MARS Planning Lead Generation
+      - name: Run lead discovery and sync to Google Sheets
         env:
           SERPAPI_API_KEY: ${{ secrets.SERPAPI_API_KEY }}
-          GOOGLE_APPS_SCRIPT_URL: ${{ secrets.GOOGLE_APPS_SCRIPT_URL }}
-          MARS_SHEETS_SYNC_TOKEN: ${{ secrets.MARS_SHEETS_SYNC_TOKEN }}
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
         run: python src/lead_generation.py

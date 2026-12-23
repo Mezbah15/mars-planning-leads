@@ -1,0 +1,35 @@
+name: MARS Planning Competitor Public Sheet Discovery
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  discover-public-sheets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install requests
+        run: pip install "requests>=2.32,<3"
+
+      - name: Search indexed Bangladesh company sheets
+        env:
+          SERPAPI_API_KEY: ${{ secrets.SERPAPI_API_KEY }}
+        run: python src/competitor_sheet_discovery.py
+
+      - name: Upload candidate sheet report
+        uses: actions/upload-artifact@v4
+        with:
+          name: mars-bangladesh-competitor-sheet-candidates
+          path: competitor_sheet_candidates.json
+          if-no-files-found: error

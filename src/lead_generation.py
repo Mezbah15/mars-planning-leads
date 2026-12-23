@@ -17,10 +17,28 @@ KEYWORDS = [
 PLATFORM_QUERIES = {
  "Facebook": ["site:facebook.com"],
  "Quora": ["site:quora.com"],
- "LinkedIn": ["site:linkedin.com/posts OR site:linkedin.com/pulse"],
- "Public Forums": ["site:reddit.com OR site:forum.*"],
- "Google Search": [""]
+ "LinkedIn": ["site:linkedin.com/posts"],
+ "Public Forums": ["site:forum.*"]
 }
+
+DHAKA_TERMS = [
+    "dhaka", "ঢাকা", "uttara", "উত্তরা", "gulshan", "গুলশান",
+    "banani", "বনানী", "dhanmondi", "ধানমন্ডি", "mirpur", "মিরপুর",
+    "bashundhara", "বসুন্ধরা", "mohammadpur", "মোহাম্মদপুর",
+    "badda", "বাড্ডা", "aftabnagar", "আফতাবনগর", "purbachal", "পূর্বাচল",
+    "jatrabari", "যাত্রাবাড়ী", "savar", "সাভার", "keraniganj", "কেরানীগঞ্জ"
+]
+BANGLADESH_TERMS = DHAKA_TERMS + [
+    "bangladesh", "বাংলাদেশ", "chattogram", "চট্টগ্রাম", "sylhet", "সিলেট",
+    "rajshahi", "রাজশাহী", "khulna", "খুলনা", "gazipur", "গাজীপুর",
+    "narayanganj", "নারায়ণগঞ্জ", "cumilla", "কুমিল্লা", "rangpur", "রংপুর",
+    "barishal", "বরিশাল", "mymensingh", "ময়মনসিংহ"
+]
+FOREIGN_TERMS = [
+    "india", "indian", "pakistan", "pakistani", "usa", "united states",
+    "uk", "united kingdom", "canada", "australia", "uae", "dubai",
+    "saudi arabia", "singapore", "malaysia", "nepal", "sri lanka"
+]
 
 BUY_INTENT = [
     # English: direct requests, recommendations, planning and help-seeking
@@ -77,41 +95,51 @@ def platform(url):
     if "facebook.com" in h: return "Facebook"
     if "quora.com" in h: return "Quora"
     if "linkedin.com" in h: return "LinkedIn"
-    if "reddit.com" in h: return "Public Forums"
+    if "reddit.com" in h: return "Excluded"
+    if "forum." in h: return "Public Forums"
     return "Google Search"
+
 
 
 def make_queries():
     """
-    Exactly two buyer-intent searches per run to stay near 180 searches/month.
-    Search public/indexed posts and question pages, not service-provider pages.
+    Two searches per scheduled run, Bangladesh-only with Dhaka emphasis.
+    Reddit is deliberately excluded from all search domains.
     """
-    public_sites = (
-        "(site:facebook.com OR site:quora.com OR "
-        "site:linkedin.com/posts OR site:reddit.com)"
-    )
-    exclusions = (
-        "-jobs -hiring -vacancy -careers -portfolio -our-projects"
-    )
-    bangla_query = (
-        f'{public_sites} '
+    sites = "(site:facebook.com OR site:quora.com OR site:linkedin.com/posts OR site:linkedin.com/pulse)"
+    exclusions = "-reddit -jobs -hiring -vacancy -careers -portfolio -our-projects"
+    dhaka = '("Dhaka" OR "ঢাকা" OR "Uttara" OR "উত্তরা" OR "Gulshan" OR "Mirpur" OR "Dhanmondi" OR "Bashundhara" OR "Purbachal")'
+    bangla = (
+        f'{sites} '
         '("বিল্ডিং প্ল্যান করাতে চাই" OR "বাড়ি নির্মাণ করতে চাই" '
         'OR "ভালো আর্কিটেক্ট কে" OR "ভালো এজেন্সি কোনটা" '
         'OR "কেউ কি সাজেস্ট" OR "রাজউক অনুমোদন করাতে চাই" '
         'OR "কোথায় পাব" OR "কাউকে খুঁজছি") '
-        f'Bangladesh {exclusions}'
+        f'{dhaka} Bangladesh {exclusions}'
     )
-    english_query = (
-        f'{public_sites} '
+    english = (
+        f'{sites} '
         '("looking for an architect" OR "need a building plan" '
         'OR "can anyone recommend an architect" '
         'OR "planning to build a house" '
         'OR "need a structural engineer" '
         'OR "which agency is good" OR "where can I find an architect") '
-        f'Bangladesh {exclusions}'
+        f'{dhaka} Bangladesh {exclusions}'
     )
-    return [bangla_query, english_query]
+    return [bangla, english]
 
+
+
+def is_bangladesh_relevant(title, snippet, url):
+    """
+    Accept only Bangladesh/Dhaka-context results.
+    Explicit foreign-country context is rejected. Dhaka is preferred,
+    but other named Bangladesh cities remain eligible as secondary leads.
+    """
+    text = clean(f"{title} {snippet} {url}").lower()
+    if any(term in text for term in FOREIGN_TERMS):
+        return False
+    return any(term in text for term in BANGLADESH_TERMS)
 
 def score(title, snippet):
     """
@@ -141,11 +169,10 @@ def score(title, snippet):
         "বাজেট", "খরচ", "টাকা", "কত লাগবে"
     ]):
         n += 8
-    if any(x in t for x in [
-        "dhaka", "chattogram", "sylhet", "rajshahi", "khulna",
-        "bangladesh", "ঢাকা", "চট্টগ্রাম", "সিলেট", "বাংলাদেশ"
-    ]):
-        n += 6
+    if any(x in t for x in DHAKA_TERMS):
+        n += 15  # Dhaka-first prioritization
+    elif any(x in t for x in BANGLADESH_TERMS):
+        n += 6   # Other Bangladesh locations remain secondary
 
     if provider:
         n -= 45
@@ -169,7 +196,8 @@ def public_contacts(text):
 
 def search(query, api_key):
     r=S.get("https://serpapi.com/search.json",params={
-        "engine":"google","q":query,"api_key":api_key,"gl":"bd","hl":"en","num":10
+        "engine":"google","q":query,"api_key":api_key,
+        "gl":"bd","google_domain":"google.com.bd","hl":"en","num":10
     },timeout=45)
     r.raise_for_status()
     data=r.json()
@@ -217,12 +245,16 @@ def main():
                 if not link.startswith("http"):
                     continue
                 url = normalize_url(link)
+                if "reddit.com" in urlparse(url).netloc.lower():
+                    continue
+                title = clean(item.get("title"))
+                snippet = clean(item.get("snippet"))
+                if not is_bangladesh_relevant(title, snippet, url):
+                    continue
                 lead_id = hashlib.sha256(url.encode()).hexdigest()[:16].upper()
                 if lead_id in seen_this_run:
                     continue
 
-                title = clean(item.get("title"))
-                snippet = clean(item.get("snippet"))
                 points, level, services, intents = score(title, snippet)
                 if points < 45 or not intents:
                     continue
@@ -245,7 +277,7 @@ def main():
         "high": sum(row[8] == "HIGH" for row in new_rows),
         "medium": sum(row[8] == "MEDIUM" for row in new_rows),
         "low": sum(row[8] == "LOW" for row in new_rows),
-        "note": "Buyer-intent-only search; review original public post before outreach."
+        "note": "Bangladesh-only buyer-intent search; Dhaka prioritized; Reddit excluded. Review original public post before outreach."
     }
 
     sync_result = sync_to_google_sheets(new_rows, summary)

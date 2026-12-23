@@ -62,3 +62,20 @@ Search provider: SerpApi Google Search. Google Sheets sync uses a token-protecte
 - This first version does not append historical Daily Reports rows. Add a daily aggregation job after validating lead ingestion.
 - Scheduled GitHub Actions may be delayed during high load and may not run exactly at the minute.
 - GitHub Actions free minutes and usage limits depend on repository/account plan and current GitHub policy.
+
+## Buyer-intent filtering
+
+The collector runs two buyer-focused searches per execution: Bangla and English public requests/recommendations. A result is not saved just because it mentions building design or construction; it must contain an explicit request, recommendation, or planning-to-build signal. Clear provider advertising language is penalized. Google Search only returns publicly indexed pages/snippets; it does not reliably expose Facebook comments, private groups, or every public status. Review the original post before outreach.
+
+
+## Geography and source policy (current)
+
+- Bangladesh only (`gl=bd`, `google.com.bd`).
+- Dhaka and Dhaka-area mentions receive priority; other named Bangladesh cities are secondary.
+- Reddit is excluded from queries and results.
+- Lead collector remains capped at two SerpApi searches per scheduled run.
+- Facebook results are limited to publicly indexed pages/posts returned by Google. This does not retrieve all Facebook comments, private groups, or non-indexed personal posts.
+
+## Competitor public Google Sheets discovery
+
+A separate **manual-only** GitHub Actions workflow (`MARS Planning Competitor Public Sheet Discovery`) searches Google-indexed Sheets across Bangladesh architecture, building planning, structural design, engineering consultancy and construction firms. It reports candidate sheet URLs and snippets only. It does not bypass sharing permissions, open restricted sheets, or copy personal/customer records. Run it manually from the Actions tab; it is separate from the scheduled customer lead collector.
