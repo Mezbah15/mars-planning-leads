@@ -70,7 +70,7 @@ SERVICE_CONTEXT = [
     "construction consultancy", "construction company", "building construction",
     "rajuk", "approval for building", "বিল্ডিং প্ল্যান", "বাড়ির প্ল্যান",
     "বাড়ির নকশা", "বাড়ির ডিজাইন", "বিল্ডিং ডিজাইন", "আর্কিটেক্ট",
-    "স্থপতি", "স্ট্রাকচারাল", "কনস্ট্রাকশন", "বাড়ি নির্মাণ", "রাজউক",
+    "স্থপতি", "ইঞ্জিনিয়ার", "ইঞ্জিনিয়ার", "engineer", "স্ট্রাকচারাল", "কনস্ট্রাকশন", "বাড়ি নির্মাণ", "বাড়ি করতে", "house", "রাজউক",
     "building plan korate", "architect khujchi", "structural engineer dorkar"
 ]
 SHOPPING_EXCLUSIONS = [
@@ -119,69 +119,68 @@ def platform(url):
 
 
 def make_queries():
-    """Precision-first queries; no generic shopping/location phrases."""
+    """Bangladesh-targeted discovery using natural buyer language."""
     sites = "(site:facebook.com OR site:quora.com OR site:linkedin.com/posts OR site:linkedin.com/pulse)"
-    exclusions = (
-        "-reddit -jobs -hiring -vacancy -careers -portfolio -our-projects "
-        "-shop -shopping -overcoat -jacket -hoodie -school-bag -clothing"
-    )
+    exclusions = "-reddit -jobs -hiring -vacancy -careers -portfolio -our-projects -overcoat -jacket -hoodie -school-bag -clothing"
     bangla = (
         f'{sites} '
-        '("বিল্ডিং প্ল্যান করাতে চাই" OR "বাড়ির প্ল্যান করাতে চাই" '
-        'OR "বাড়ির নকশা করাতে চাই" OR "বাড়ির ডিজাইন করাতে চাই" '
-        'OR "আর্কিটেক্ট খুঁজছি" OR "স্থপতি খুঁজছি" '
-        'OR "স্ট্রাকচারাল ইঞ্জিনিয়ার দরকার" OR "রাজউক অনুমোদন করাতে চাই" '
-        'OR "বিল্ডিং প্ল্যানের জন্য কাউকে খুঁজছি") '
+        '("বাড়ি" OR "বিল্ডিং" OR "জমি" OR "প্লট") '
+        '("আর্কিটেক্ট" OR "স্থপতি" OR "নকশা" OR "প্ল্যান" OR "ইঞ্জিনিয়ার" OR "রাজউক") '
+        '("খুঁজছি" OR "দরকার" OR "চাই" OR "করাতে চাই" OR "পরামর্শ" OR "সাজেস্ট" OR "কেউ জানেন" OR "কে ভালো") '
         f'Bangladesh {exclusions}'
     )
     english = (
         f'{sites} '
-        '("looking for an architect" OR "need a structural engineer" '
-        'OR "need a building plan" OR "looking for a building designer" '
-        'OR "need help with RAJUK approval" '
-        'OR "planning to construct a building" '
-        'OR "architect required for house") '
+        '("house" OR "building" OR "plot" OR "land") '
+        '("architect" OR "building plan" OR "structural engineer" OR "RAJUK approval" OR "construction consultancy") '
+        '("looking for" OR "need" OR "recommend" OR "suggest" OR "anyone know" OR "who can" OR "planning to build") '
         f'Bangladesh {exclusions}'
     )
     return [bangla, english]
 
 
 def is_bangladesh_relevant(title, snippet, url):
-    """
-    Accept only Bangladesh/Dhaka-context results.
-    Explicit foreign-country context is rejected. Dhaka is preferred,
-    but other named Bangladesh cities remain eligible as secondary leads.
-    """
-    text = clean(f"{title} {snippet} {url}").lower()
-    if any(term in text for term in FOREIGN_TERMS):
+    """Queries use gl=bd and explicitly include Bangladesh; snippets may omit location."""
+    import re
+    text = clean(f"{title} {snippet}").lower()
+    foreign_patterns = [r"\bindia\b", r"\bindian\b", r"\bpakistan\b", r"\bpakistani\b",
+        r"\busa\b", r"\bunited states\b", r"\bcanada\b", r"\baustralia\b",
+        r"\buae\b", r"\bdubai\b", r"\bsaudi arabia\b", r"\bsingapore\b",
+        r"\bmalaysia\b", r"\bnepal\b", r"\bsri lanka\b"]
+    if any(re.search(p, text) for p in foreign_patterns):
         return False
-    return any(term in text for term in BANGLADESH_TERMS)
-
+    if any(term in text for term in ["ভারত", "পাকিস্তান", "নেপাল", "শ্রীলঙ্কা"]):
+        return False
+    return True
 
 def score(title, snippet):
-    """Require explicit building-service context AND explicit buyer intent."""
+    """Require a building-service context plus natural-language buyer intent."""
     t = clean(title + " " + snippet).lower()
     service = [k for k in KEYWORDS if k.lower() in t]
     service_context = [k for k in SERVICE_CONTEXT if k.lower() in t]
-    intent = [k for k in BUY_INTENT if k.lower() in t]
-    provider = [k for k in PROVIDER_SIGNALS if k.lower() in t]
+    explicit_intent = [k for k in BUY_INTENT if k.lower() in t]
+    broad_terms = [
+        "looking for", "need", "require", "recommend", "suggest", "anyone know", "who can",
+        "planning to build", "want to build", "need help", "কেউ জানেন", "কেউ কি জানেন",
+        "সাজেস্ট", "পরামর্শ", "দরকার", "প্রয়োজন", "চাই", "করাতে চাই", "খুঁজছি",
+        "খুঁজতেছি", "কে ভালো", "কাকে দিয়ে", "কোন আর্কিটেক্ট", "কোন ইঞ্জিনিয়ার", "ভালো প্রতিষ্ঠান"
+    ]
+    broad_intent = [x for x in broad_terms if x in t]
     shopping = [k for k in SHOPPING_EXCLUSIONS if k.lower() in t]
     info = [k for k in INFO_ONLY if k.lower() in t]
-
-    if shopping or not service_context or not intent or provider or info:
+    provider_ad = any(x in t for x in ["we provide", "we offer", "our services", "our portfolio", "our completed projects", "আমরা সার্ভিস দেই", "আমাদের সার্ভিস"])
+    if shopping or not service_context or not (explicit_intent or broad_intent) or info or provider_ad:
         return 0, "LOW", service, []
-
-    n = 65 + min(15, len(service_context) * 5)
-    if any(x in t for x in ["budget", "quotation", "estimate", "cost",
-                            "বাজেট", "খরচ", "কত লাগবে", "জমি", "কাঠা", "তলা"]):
+    n = 60 + min(15, len(service_context) * 5) + min(10, len(explicit_intent) * 5)
+    if any(x in t for x in ["budget", "quotation", "estimate", "cost", "জমি", "কাঠা", "তলা", "বাজেট", "খরচ", "কত লাগবে"]):
         n += 8
     if any(x in t for x in DHAKA_TERMS):
-        n += 12
+        n += 10
     elif any(x in t for x in BANGLADESH_TERMS):
         n += 5
     n = min(100, n)
     level = "HIGH" if n >= 80 else "MEDIUM" if n >= 65 else "LOW"
-    return n, level, service, intent
+    return n, level, service, (explicit_intent or broad_intent)
 
 def public_contacts(text):
     # Capture only contact data explicitly present in public snippets and labelled as contact info.
@@ -233,27 +232,35 @@ def main():
     new_rows = []
     seen_this_run = set()
     errors = []
+    stats = {"search_results_seen": 0, "foreign_excluded": 0, "reddit_excluded": 0,
+             "buyer_filter_rejected": 0, "duplicate_results": 0, "accepted_leads": 0}
 
     queries = make_queries()
     for query in queries:
         try:
-            for item in search(query, api_key):
+            results = search(query, api_key)
+            stats["search_results_seen"] += len(results)
+            for item in results:
                 link = item.get("link", "")
                 if not link.startswith("http"):
                     continue
                 url = normalize_url(link)
                 if "reddit.com" in urlparse(url).netloc.lower():
+                    stats["reddit_excluded"] += 1
                     continue
                 title = clean(item.get("title"))
                 snippet = clean(item.get("snippet"))
                 if not is_bangladesh_relevant(title, snippet, url):
+                    stats["foreign_excluded"] += 1
                     continue
                 lead_id = hashlib.sha256(url.encode()).hexdigest()[:16].upper()
                 if lead_id in seen_this_run:
+                    stats["duplicate_results"] += 1
                     continue
 
                 points, level, services, intents = score(title, snippet)
                 if points < 45 or not intents:
+                    stats["buyer_filter_rejected"] += 1
                     continue
 
                 evidence = "Buyer intent: " + "; ".join(intents[:4])
@@ -264,6 +271,7 @@ def main():
                     evidence, snippet[:900]
                 ])
                 seen_this_run.add(lead_id)
+                stats["accepted_leads"] += 1
             time.sleep(1)
         except Exception as exc:
             errors.append(f"{query}: {exc}")
@@ -281,6 +289,7 @@ def main():
     print("Google Sheets sync:", json.dumps(sync_result, ensure_ascii=False))
     print(json.dumps({
         "searches_run": len(queries),
+        "filter_diagnostics": stats,
         "new_leads_submitted": len(new_rows),
         "high": summary["high"],
         "medium": summary["medium"],
