@@ -2,8 +2,6 @@ from __future__ import annotations
 import os, re, hashlib, datetime as dt, time, json, sys
 from urllib.parse import urlparse, urlunparse, parse_qsl, urlencode
 import requests
-import gspread
-from google.oauth2.service_account import Credentials
 
 UA = "MARSPlanningPublicLeadResearch/1.0"
 S = requests.Session()
@@ -99,71 +97,90 @@ def search(query, api_key):
     if data.get("error"): raise RuntimeError(str(data["error"]))
     return data.get("organic_results",[])
 
-def connect_sheet():
-    raw=os.environ["GOOGLE_SERVICE_ACCOUNT_JSON"]
-    info=json.loads(raw)
-    creds=Credentials.from_service_account_info(info,scopes=[
-      "https://www.googleapis.com/auth/spreadsheets",
-      "https://www.googleapis.com/auth/drive"
-    ])
-    client=gspread.authorize(creds)
-    sh=client.open_by_key(os.environ["GOOGLE_SHEET_ID"])
-    return sh
+
+def sync_to_google_sheets(rows, run_summary):
+    """Send leads to the token-protected Google Apps Script Web App."""
+    endpoint = os.environ.get("GOOGLE_APPS_SCRIPT_URL", "").strip()
+    token = os.environ.get("MARS_SHEETS_SYNC_TOKEN", "").strip()
+    if not endpoint or not token:
+        raise RuntimeError(
+            "Missing GOOGLE_APPS_SCRIPT_URL or MARS_SHEETS_SYNC_TOKEN GitHub Actions secret."
+        )
+    payload = {"token": token, "leads": rows, "run_summary": run_summary}
+    response = S.post(endpoint, json=payload, timeout=60, allow_redirects=True)
+    response.raise_for_status()
+    try:
+        result = response.json()
+    except ValueError as exc:
+        raise RuntimeError(
+            "Apps Script did not return JSON. Check Web App deployment access and /exec URL."
+        ) from exc
+    if not result.get("ok"):
+        raise RuntimeError("Google Sheets sync failed: " + str(result.get("error", "unknown error")))
+    return result
+
 
 def main():
-    api_key=os.environ.get("SERPAPI_API_KEY","").strip()
-    if not api_key: raise RuntimeError("Missing SERPAPI_API_KEY GitHub secret")
-    sh=connect_sheet()
-    ws=sh.worksheet("All Leads")
-    existing=ws.col_values(1)
-    known=set(existing[1:]) if existing else set()
-    now=dt.datetime.now(dt.timezone(dt.timedelta(hours=6))).isoformat(timespec="seconds")
-    new_rows=[]
-    errors=[]
-    for q in make_queries():
+    api_key = os.environ.get("SERPAPI_API_KEY", "").strip()
+    if not api_key:
+        raise RuntimeError("Missing SERPAPI_API_KEY GitHub Actions secret")
+
+    now = dt.datetime.now(dt.timezone(dt.timedelta(hours=6))).isoformat(timespec="seconds")
+    new_rows = []
+    seen_this_run = set()
+    errors = []
+
+    queries = make_queries()
+    for query in queries:
         try:
-            for item in search(q,api_key):
-                link=item.get("link","")
-                if not link.startswith("http"): continue
-                url=normalize_url(link)
-                uid=hashlib.sha256(url.encode()).hexdigest()[:16].upper()
-                if uid in known: continue
-                title=clean(item.get("title"))
-                snippet=clean(item.get("snippet"))
-                points,level,services,intents=score(title,snippet)
-                if points < 35: continue
+            for item in search(query, api_key):
+                link = item.get("link", "")
+                if not link.startswith("http"):
+                    continue
+                url = normalize_url(link)
+                lead_id = hashlib.sha256(url.encode()).hexdigest()[:16].upper()
+                if lead_id in seen_this_run:
+                    continue
+
+                title = clean(item.get("title"))
+                snippet = clean(item.get("snippet"))
+                points, level, services, intents = score(title, snippet)
+                if points < 35:
+                    continue
+
                 new_rows.append([
-                  uid,now,item.get("date",""),"",platform(url),
-                  "; ".join(services[:5]) or title[:160],"Bangladesh",points,level,
-                  public_contacts(snippet),url,"New",now,"",
-                  snippet[:900]
+                    lead_id, now, item.get("date", ""), "", platform(url),
+                    "; ".join(services[:5]) or title[:160], "Bangladesh",
+                    points, level, public_contacts(snippet), url, "New", now, "",
+                    snippet[:900]
                 ])
-                known.add(uid)
+                seen_this_run.add(lead_id)
             time.sleep(1)
-        except Exception as e:
-            errors.append(f"{q}: {e}")
-    if new_rows:
-        ws.append_rows(new_rows,value_input_option="USER_ENTERED")
-    # Append one execution record to Daily Reports so the dashboard can chart
-    # each of the three daily runs independently.
-    daily = sh.worksheet("Daily Reports")
-    daily.append_row([
-      now,
-      len(new_rows),
-      sum(r[8]=="HIGH" for r in new_rows),
-      sum(r[8]=="MEDIUM" for r in new_rows),
-      sum(r[8]=="LOW" for r in new_rows),
-      0, 0,
-      "Automated cloud run; review lead rows before outreach."
-    ], value_input_option="USER_ENTERED")
+        except Exception as exc:
+            errors.append(f"{query}: {exc}")
+
+    summary = {
+        "date": now,
+        "total_new_leads": len(new_rows),
+        "high": sum(row[8] == "HIGH" for row in new_rows),
+        "medium": sum(row[8] == "MEDIUM" for row in new_rows),
+        "low": sum(row[8] == "LOW" for row in new_rows),
+        "note": "Automated cloud run; review original public post before outreach."
+    }
+
+    sync_result = sync_to_google_sheets(new_rows, summary)
+    print("Google Sheets sync:", json.dumps(sync_result, ensure_ascii=False))
     print(json.dumps({
-      "searches_run":len(make_queries()),"new_leads":len(new_rows),
-      "high":sum(r[8]=="HIGH" for r in new_rows),
-      "medium":sum(r[8]=="MEDIUM" for r in new_rows),
-      "low":sum(r[8]=="LOW" for r in new_rows),
-      "errors":errors[:5]
-    },ensure_ascii=False,indent=2))
+        "searches_run": len(queries),
+        "new_leads_submitted": len(new_rows),
+        "high": summary["high"],
+        "medium": summary["medium"],
+        "low": summary["low"],
+        "search_errors": errors[:5]
+    }, ensure_ascii=False, indent=2))
+
     if errors:
-        print("Some search queries failed; see workflow logs.")
+        print("WARNING: Some search queries failed; inspect the workflow log.")
+
 if __name__=="__main__":
     main()
