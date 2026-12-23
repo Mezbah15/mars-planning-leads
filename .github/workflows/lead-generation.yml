@@ -30,9 +30,10 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Run lead discovery and sync to Google Sheets
+      
+      - name: Run MARS Planning Lead Generation
         env:
           SERPAPI_API_KEY: ${{ secrets.SERPAPI_API_KEY }}
-          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
-          GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
+          GOOGLE_APPS_SCRIPT_URL: ${{ secrets.GOOGLE_APPS_SCRIPT_URL }}
+          MARS_SHEETS_SYNC_TOKEN: ${{ secrets.MARS_SHEETS_SYNC_TOKEN }}
         run: python src/lead_generation.py
