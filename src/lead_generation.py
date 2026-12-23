@@ -21,17 +21,48 @@ PLATFORM_QUERIES = {
  "Public Forums": ["site:reddit.com OR site:forum.*"],
  "Google Search": [""]
 }
+
 BUY_INTENT = [
- "looking for","need","want to","who can","can anyone recommend","recommendation",
- "planning to build","i want to build","required","খুঁজছি","দরকার","করাতে চাই",
- "কে করে","কে করতে পারবেন","ভালো এজেন্সি","প্ল্যান করব","নির্মাণ করতে চাই"
+    # English: direct requests, recommendations, planning and help-seeking
+    "looking for an architect", "need an architect", "need a structural engineer",
+    "can anyone recommend", "please recommend", "any recommendation for",
+    "who can design", "who can prepare", "where can i find",
+    "planning to build", "i want to build", "we want to build",
+    "i need a building plan", "need a house plan", "looking for a contractor",
+    "need construction consultancy", "need rajuk approval", "help me find",
+    "looking for a construction company", "need a construction company",
+    "which agency", "which company can", "any good architect",
+    # Bangla / Banglish: direct buyer signals
+    "বিল্ডিং প্ল্যান করাতে চাই", "বাড়ির প্ল্যান করাতে চাই",
+    "বাড়ি নির্মাণ করতে চাই", "বাড়ি করতে চাই", "ডিজাইন করাতে চাই",
+    "আর্কিটেক্ট খুঁজছি", "আর্কিটেক্ট দরকার", "ইঞ্জিনিয়ার খুঁজছি",
+    "স্ট্রাকচারাল ডিজাইন করাতে চাই", "রাজউক অনুমোদন করাতে চাই",
+    "কেউ কি ভালো", "কেউ কি জানেন", "কেউ কি সাজেস্ট",
+    "ভালো আর্কিটেক্ট কে", "ভালো এজেন্সি কোনটা", "কোন এজেন্সি ভালো",
+    "কে করে দিতে পারবেন", "কে সাহায্য করতে পারবেন",
+    "কে হেল্প করতে পারবেন", "কেউ হেল্প করতে পারবেন",
+    "কোথায় পাব", "কাউকে খুঁজছি", "সার্ভিস নিতে চাই",
+    "পরামর্শ চাই", "সাজেশন চাই", "রেকমেন্ড করবেন",
+    "কনস্ট্রাকশন কোম্পানি খুঁজছি", "ভালো কনস্ট্রাকশন কোম্পানি",
+    # Common Banglish
+    "valo architect ke", "bhalo agency konta", "ke help korte parbe",
+    "building plan korate chai", "architect khujchi", "engineer dorkar",
+    "ke kore dite parbe", "kothay pabo"
 ]
-HIGH_INTENT = [
- "need an architect","looking for an architect","need building plan","planning to build",
- "full building construction","rajuk approval","plan approval",
- "বিল্ডিং প্ল্যান করাতে চাই","বাড়ির প্ল্যান করাতে চাই","রাজউক অনুমোদন"
+PROVIDER_SIGNALS = [
+    "we provide", "we offer", "our services", "our projects",
+    "our portfolio", "our recent projects", "contact us for",
+    "get a free consultation", "leading architectural firm",
+    "building design company", "our team", "our completed projects",
+    "services include", "hire our team",
+    "আমরা করে থাকি", "আমাদের সার্ভিস", "আমাদের প্রতিষ্ঠান",
+    "আমাদের প্রজেক্ট", "আমাদের কাজ", "যোগাযোগ করুন",
+    "সেবা প্রদান করি", "আমাদের টিম", "নির্মাণ প্রতিষ্ঠান"
 ]
-INFO_ONLY = ["what is","definition","tutorial","course","job circular","বিল্ডিং প্ল্যান কী","কোর্স","চাকরি"]
+INFO_ONLY = [
+    "what is", "definition", "tutorial", "course", "job circular",
+    "বিল্ডিং প্ল্যান কী", "কোর্স", "চাকরি", "কিভাবে আর্কিটেক্ট হব"
+]
 
 def clean(s): return re.sub(r"\s+"," ",str(s or "")).strip()
 
@@ -49,36 +80,84 @@ def platform(url):
     if "reddit.com" in h: return "Public Forums"
     return "Google Search"
 
-def make_queries():
-    # Free-tier budget: exactly 2 SerpApi requests per run (3 runs/day ~= 180/month).
-    # Query 1 targets indexed social/forum posts; query 2 broadens to public web pages.
-    terms = [
-        '"building plan" OR "building planning" OR "house plan" OR "architectural design"',
-        '"structural design" OR "construction consultancy" OR "RAJUK approval" OR "need an architect"',
-        '"বিল্ডিং প্ল্যান করাতে চাই" OR "বাড়ির ডিজাইন" OR "রাজউক অনুমোদন" OR "বাড়ি নির্মাণ করতে চাই"'
-    ]
-    # Rotate themes across the three daily scheduled slots using Bangladesh local hour.
-    local_now = dt.datetime.now(dt.timezone(dt.timedelta(hours=6)))
-    slot = 0 if local_now.hour < 12 else 1 if local_now.hour < 18 else 2
-    term = terms[slot]
-    social_sites = "(site:facebook.com OR site:quora.com OR site:linkedin.com/posts OR site:reddit.com)"
-    return [
-        f'{social_sites} ({term}) Bangladesh',
-        f'({term}) Bangladesh building architect construction'
-    ]
 
-def score(title,snippet):
-    t=clean(title+" "+snippet).lower()
-    service=[k for k in KEYWORDS if k.lower() in t]
-    intent=[k for k in BUY_INTENT if k.lower() in t]
-    high=[k for k in HIGH_INTENT if k.lower() in t]
-    info=[k for k in INFO_ONLY if k.lower() in t]
-    n=min(35,len(service)*12)+min(35,len(intent)*12)+min(35,len(high)*18)
-    if info and not intent: n-=35
-    if "bangladesh" in t or any(x in t for x in ["dhaka","chattogram","sylhet","rajshahi","khulna"]): n+=8
-    if any(x in t for x in ["quotation","budget","estimate","price","cost"]): n+=8
-    n=max(0,min(100,n))
-    return n,("HIGH" if n>=70 else "MEDIUM" if n>=40 else "LOW"),service,intent
+def make_queries():
+    """
+    Exactly two buyer-intent searches per run to stay near 180 searches/month.
+    Search public/indexed posts and question pages, not service-provider pages.
+    """
+    public_sites = (
+        "(site:facebook.com OR site:quora.com OR "
+        "site:linkedin.com/posts OR site:reddit.com)"
+    )
+    exclusions = (
+        "-jobs -hiring -vacancy -careers -portfolio -our-projects"
+    )
+    bangla_query = (
+        f'{public_sites} '
+        '("বিল্ডিং প্ল্যান করাতে চাই" OR "বাড়ি নির্মাণ করতে চাই" '
+        'OR "ভালো আর্কিটেক্ট কে" OR "ভালো এজেন্সি কোনটা" '
+        'OR "কেউ কি সাজেস্ট" OR "রাজউক অনুমোদন করাতে চাই" '
+        'OR "কোথায় পাব" OR "কাউকে খুঁজছি") '
+        f'Bangladesh {exclusions}'
+    )
+    english_query = (
+        f'{public_sites} '
+        '("looking for an architect" OR "need a building plan" '
+        'OR "can anyone recommend an architect" '
+        'OR "planning to build a house" '
+        'OR "need a structural engineer" '
+        'OR "which agency is good" OR "where can I find an architect") '
+        f'Bangladesh {exclusions}'
+    )
+    return [bangla_query, english_query]
+
+
+def score(title, snippet):
+    """
+    Strict buyer-only scoring.
+    Service keywords alone never qualify a result.
+    Provider/competitor pages are rejected unless the page also contains
+    a clear independent buyer request.
+    """
+    t = clean(title + " " + snippet).lower()
+    service = [k for k in KEYWORDS if k.lower() in t]
+    intent = [k for k in BUY_INTENT if k.lower() in t]
+    provider = [k for k in PROVIDER_SIGNALS if k.lower() in t]
+    info = [k for k in INFO_ONLY if k.lower() in t]
+
+    # No explicit buyer intent: do not save it, even if it mentions services.
+    if not intent:
+        return 0, "LOW", service, intent
+
+    # Exclude competitors/providers unless a genuine buyer request is also visible.
+    # In this strict version, any provider language strongly reduces the score.
+    n = 48
+    n += min(24, len(service) * 8)
+    n += min(16, max(0, len(intent) - 1) * 8)
+
+    if any(x in t for x in [
+        "budget", "quotation", "estimate", "price", "cost",
+        "বাজেট", "খরচ", "টাকা", "কত লাগবে"
+    ]):
+        n += 8
+    if any(x in t for x in [
+        "dhaka", "chattogram", "sylhet", "rajshahi", "khulna",
+        "bangladesh", "ঢাকা", "চট্টগ্রাম", "সিলেট", "বাংলাদেশ"
+    ]):
+        n += 6
+
+    if provider:
+        n -= 45
+    if info and not any(x in t for x in [
+        "i need", "looking for", "recommend", "করাতে চাই", "খুঁজছি",
+        "দরকার", "কে পারবেন", "কোথায় পাব"
+    ]):
+        n -= 30
+
+    n = max(0, min(100, n))
+    level = "HIGH" if n >= 75 else "MEDIUM" if n >= 55 else "LOW"
+    return n, level, service, intent
 
 def public_contacts(text):
     # Capture only contact data explicitly present in public snippets and labelled as contact info.
@@ -145,14 +224,15 @@ def main():
                 title = clean(item.get("title"))
                 snippet = clean(item.get("snippet"))
                 points, level, services, intents = score(title, snippet)
-                if points < 35:
+                if points < 45 or not intents:
                     continue
 
+                evidence = "Buyer intent: " + "; ".join(intents[:4])
                 new_rows.append([
                     lead_id, now, item.get("date", ""), "", platform(url),
                     "; ".join(services[:5]) or title[:160], "Bangladesh",
-                    points, level, public_contacts(snippet), url, "New", now, "",
-                    snippet[:900]
+                    points, level, public_contacts(snippet), url, "New", now,
+                    evidence, snippet[:900]
                 ])
                 seen_this_run.add(lead_id)
             time.sleep(1)
@@ -165,7 +245,7 @@ def main():
         "high": sum(row[8] == "HIGH" for row in new_rows),
         "medium": sum(row[8] == "MEDIUM" for row in new_rows),
         "low": sum(row[8] == "LOW" for row in new_rows),
-        "note": "Automated cloud run; review original public post before outreach."
+        "note": "Buyer-intent-only search; review original public post before outreach."
     }
 
     sync_result = sync_to_google_sheets(new_rows, summary)
