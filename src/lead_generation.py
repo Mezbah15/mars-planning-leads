@@ -193,7 +193,8 @@ def public_contacts(text):
 def search(query, api_key):
     r=S.get("https://serpapi.com/search.json",params={
         "engine":"google","q":query,"api_key":api_key,
-        "gl":"bd","google_domain":"google.com.bd","hl":"en","num":10
+        "gl":"bd","google_domain":"google.com.bd","hl":"en","num":10,
+        "tbs":"qdr:m"
     },timeout=45)
     r.raise_for_status()
     data=r.json()
@@ -223,6 +224,74 @@ def sync_to_google_sheets(rows, run_summary):
     return result
 
 
+
+def parse_published_date(value, now):
+    """
+    Parse common Google/SerpApi date strings.
+    Returns a date object, or None when publication date is not verifiable.
+    """
+    value = clean(value)
+    if not value:
+        return None
+    text = value.lower().strip()
+    today = now.date()
+
+    if text in {"today", "আজ"}:
+        return today
+    if text in {"yesterday", "গতকাল"}:
+        return today - dt.timedelta(days=1)
+
+    relative = re.search(r"(\d+)\s*(minute|hour|day|week|month)s?\s+ago", text)
+    if relative:
+        n = int(relative.group(1))
+        unit = relative.group(2)
+        days = {
+            "minute": 0, "hour": 0, "day": 1, "week": 7, "month": 30
+        }[unit] * n
+        return today - dt.timedelta(days=days)
+
+    # ISO date/time and common Google date formats.
+    candidate = value.replace("Z", "+00:00")
+    try:
+        parsed = dt.datetime.fromisoformat(candidate)
+        return parsed.date()
+    except ValueError:
+        pass
+
+    formats = [
+        "%b %d, %Y", "%B %d, %Y", "%d %b %Y", "%d %B %Y",
+        "%Y-%m-%d", "%m/%d/%Y", "%d/%m/%Y"
+    ]
+    for fmt in formats:
+        try:
+            return dt.datetime.strptime(value, fmt).date()
+        except ValueError:
+            continue
+
+    # Snippets sometimes contain e.g. "Dec 4" without a year.
+    for fmt in ("%b %d", "%B %d"):
+        try:
+            parsed = dt.datetime.strptime(value, fmt).date()
+            return parsed.replace(year=today.year)
+        except ValueError:
+            continue
+    return None
+
+
+def is_fresh_result(item, now, max_age_days=30):
+    """
+    Only admit results with a parseable publication date within the last 30 days.
+    Unknown dates are excluded from verified leads.
+    """
+    raw_date = item.get("date") or item.get("published_date") or ""
+    published = parse_published_date(raw_date, now)
+    if published is None:
+        return False, "", "date_unverified"
+    age_days = (now.date() - published).days
+    if age_days < 0 or age_days > max_age_days:
+        return False, published.isoformat(), "outside_30_days"
+    return True, published.isoformat(), "fresh"
+
 def main():
     api_key = os.environ.get("SERPAPI_API_KEY", "").strip()
     if not api_key:
@@ -233,6 +302,7 @@ def main():
     seen_this_run = set()
     errors = []
     stats = {"search_results_seen": 0, "foreign_excluded": 0, "reddit_excluded": 0,
+             "date_unverified": 0, "outside_30_days": 0, "fresh_results": 0,
              "buyer_filter_rejected": 0, "duplicate_results": 0, "accepted_leads": 0}
 
     queries = make_queries()
@@ -250,6 +320,11 @@ def main():
                     continue
                 title = clean(item.get("title"))
                 snippet = clean(item.get("snippet"))
+                fresh, published_date, date_status = is_fresh_result(item, dt.datetime.fromisoformat(now))
+                if not fresh:
+                    stats[date_status] += 1
+                    continue
+                stats["fresh_results"] += 1
                 if not is_bangladesh_relevant(title, snippet, url):
                     stats["foreign_excluded"] += 1
                     continue
@@ -265,7 +340,7 @@ def main():
 
                 evidence = "Buyer intent: " + "; ".join(intents[:4])
                 new_rows.append([
-                    lead_id, now, item.get("date", ""), "", platform(url),
+                    lead_id, now, published_date, "", platform(url),
                     "; ".join(services[:5]) or title[:160], "Bangladesh",
                     points, level, public_contacts(snippet), url, "New", now,
                     evidence, snippet[:900]
@@ -282,7 +357,7 @@ def main():
         "high": sum(row[8] == "HIGH" for row in new_rows),
         "medium": sum(row[8] == "MEDIUM" for row in new_rows),
         "low": sum(row[8] == "LOW" for row in new_rows),
-        "note": "Bangladesh-only buyer-intent search; Dhaka prioritized; Reddit excluded. Review original public post before outreach."
+        "note": "Bangladesh-only buyer-intent search; past 30 days only; Dhaka prioritized; Reddit excluded. Publication date must be verifiable."
     }
 
     sync_result = sync_to_google_sheets(new_rows, summary)

@@ -1,0 +1,64 @@
+name: MARS Planning Competitor Analysis
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Weekly on Monday at 03:30 UTC (09:30 Bangladesh time)
+    - cron: "30 3 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  competitor-analysis:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Collect competitor intelligence
+        env:
+          SERPAPI_API_KEY: ${{ secrets.SERPAPI_API_KEY }}
+        run: python src/competitor_analysis.py
+
+      - name: Sync competitor analysis to Google Sheets
+        env:
+          GOOGLE_APPS_SCRIPT_URL: ${{ secrets.GOOGLE_APPS_SCRIPT_URL }}
+          MARS_SHEETS_SYNC_TOKEN: ${{ secrets.MARS_SHEETS_SYNC_TOKEN }}
+        run: |
+          python - <<'PY'
+          import json, os, requests
+          with open("competitor_analysis.json", encoding="utf-8") as f:
+              report = json.load(f)
+          payload = {
+              "token": os.environ["MARS_SHEETS_SYNC_TOKEN"],
+              "competitors": report["competitors"],
+              "run_summary": {
+                  "date": report["generated_at_bdt"],
+                  "total_new_leads": 0,
+                  "note": "Competitor Intelligence refresh; ad counts require manual official-library verification."
+              }
+          }
+          response = requests.post(os.environ["GOOGLE_APPS_SCRIPT_URL"], json=payload, timeout=60)
+          response.raise_for_status()
+          result = response.json()
+          print(json.dumps(result, ensure_ascii=False))
+          if not result.get("ok"):
+              raise SystemExit("Google Sheets sync failed: " + str(result))
+          PY
+
+      - name: Upload competitor report
+        uses: actions/upload-artifact@v4
+        with:
+          name: mars-competitor-analysis
+          path: competitor_analysis.json
+          if-no-files-found: error

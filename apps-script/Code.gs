@@ -58,6 +58,56 @@ function doPost(e) {
         .setValues(accepted);
     }
 
+    // Competitor Intelligence is kept separate from customer leads.
+    const competitorRows = Array.isArray(body.competitors) ? body.competitors : [];
+    if (competitorRows.length) {
+      const competitorSheetName = 'Competitor Intelligence';
+      let competitorSheet = ss.getSheetByName(competitorSheetName);
+      if (!competitorSheet) competitorSheet = ss.insertSheet(competitorSheetName);
+      const headers = [
+        'Record ID','Checked Date (BDT)','Company','Category','Website',
+        'Recent Web Activity','Recent Result Count','Recent Result Links',
+        'Meta Ad Library Search','Meta Active Ad Count',
+        'Google Ads Transparency Search','Google Active Ad Count',
+        'Creative Notes','Offer / CTA','Search Error'
+      ];
+      if (competitorSheet.getMaxColumns() < headers.length) {
+        competitorSheet.insertColumnsAfter(competitorSheet.getMaxColumns(), headers.length - competitorSheet.getMaxColumns());
+      }
+      if (competitorSheet.getLastRow() === 0) competitorSheet.setFrozenRows(1);
+      // Keep a stable 15-column schema, including when upgrading an older 12-column tab.
+      competitorSheet.getRange(1,1,1,headers.length).setValues([headers]);
+      const existingLast = competitorSheet.getLastRow();
+      const existingIds = {};
+      if (existingLast >= 2) {
+        competitorSheet.getRange(2,1,existingLast-1,1).getDisplayValues()
+          .forEach((r, i) => { if (r[0]) existingIds[String(r[0])] = i + 2; });
+      }
+      const rowsToAppend = [];
+      competitorRows.forEach(c => {
+        if (!c || !c.record_id) return;
+        const values = [
+          c.record_id, c.checked_date_bdt || '', c.company || '', c.category || '',
+          c.website || '', c.recent_web_activity || '', Number(c.recent_result_count || 0),
+          c.recent_result_links || '', c.meta_ad_library_search || '',
+          c.meta_active_ad_count || 'MANUAL CHECK REQUIRED',
+          c.google_ads_transparency_search || '',
+          c.google_active_ad_count || 'MANUAL CHECK REQUIRED',
+          c.creative_notes || '', c.offer_or_cta || '', c.search_error || ''
+        ];
+        if (existingIds[String(c.record_id)]) {
+          competitorSheet.getRange(existingIds[String(c.record_id)],1,1,15).setValues([values]);
+        } else {
+          rowsToAppend.push(values);
+          existingIds[String(c.record_id)] = -1;
+        }
+      });
+      if (rowsToAppend.length) {
+        competitorSheet.getRange(competitorSheet.getLastRow()+1,1,rowsToAppend.length,15)
+          .setValues(rowsToAppend);
+      }
+    }
+
     const summary = body.run_summary || {};
     dailySheet.appendRow([
       summary.date || new Date().toISOString(),
