@@ -41,32 +41,48 @@ FOREIGN_TERMS = [
 ]
 
 BUY_INTENT = [
-    # English: direct requests, recommendations, planning and help-seeking
     "looking for an architect", "need an architect", "need a structural engineer",
-    "can anyone recommend", "please recommend", "any recommendation for",
-    "who can design", "who can prepare", "where can i find",
-    "planning to build", "i want to build", "we want to build",
-    "i need a building plan", "need a house plan", "looking for a contractor",
-    "need construction consultancy", "need rajuk approval", "help me find",
-    "looking for a construction company", "need a construction company",
-    "which agency", "which company can", "any good architect",
-    # Bangla / Banglish: direct buyer signals
+    "looking for a structural engineer", "need architectural design",
+    "need a building plan", "need a house plan", "looking for a building designer",
+    "looking for a construction company", "need construction consultancy",
+    "need help with rajuk approval", "can anyone recommend an architect",
+    "recommend a structural engineer", "planning to build a house",
+    "planning to construct a building", "want to build a residential building",
+    "who can prepare my building plan", "who can design my house",
+    "need an engineer for my building", "architect required for house",
     "বিল্ডিং প্ল্যান করাতে চাই", "বাড়ির প্ল্যান করাতে চাই",
-    "বাড়ি নির্মাণ করতে চাই", "বাড়ি করতে চাই", "ডিজাইন করাতে চাই",
-    "আর্কিটেক্ট খুঁজছি", "আর্কিটেক্ট দরকার", "ইঞ্জিনিয়ার খুঁজছি",
-    "স্ট্রাকচারাল ডিজাইন করাতে চাই", "রাজউক অনুমোদন করাতে চাই",
-    "কেউ কি ভালো", "কেউ কি জানেন", "কেউ কি সাজেস্ট",
-    "ভালো আর্কিটেক্ট কে", "ভালো এজেন্সি কোনটা", "কোন এজেন্সি ভালো",
-    "কে করে দিতে পারবেন", "কে সাহায্য করতে পারবেন",
-    "কে হেল্প করতে পারবেন", "কেউ হেল্প করতে পারবেন",
-    "কোথায় পাব", "কাউকে খুঁজছি", "সার্ভিস নিতে চাই",
-    "পরামর্শ চাই", "সাজেশন চাই", "রেকমেন্ড করবেন",
-    "কনস্ট্রাকশন কোম্পানি খুঁজছি", "ভালো কনস্ট্রাকশন কোম্পানি",
-    # Common Banglish
-    "valo architect ke", "bhalo agency konta", "ke help korte parbe",
-    "building plan korate chai", "architect khujchi", "engineer dorkar",
-    "ke kore dite parbe", "kothay pabo"
+    "বাড়ির নকশা করাতে চাই", "বাড়ির ডিজাইন করাতে চাই",
+    "আর্কিটেক্ট খুঁজছি", "আর্কিটেক্ট দরকার", "স্থপতি খুঁজছি",
+    "স্ট্রাকচারাল ডিজাইন করাতে চাই", "স্ট্রাকচারাল ইঞ্জিনিয়ার দরকার",
+    "বিল্ডিং ডিজাইন করাতে চাই", "বাড়ি নির্মাণের জন্য ইঞ্জিনিয়ার দরকার",
+    "রাজউক অনুমোদন করাতে চাই", "রাজউক অনুমোদনের জন্য সাহায্য চাই",
+    "বাড়ির নকশা করার লোক দরকার", "বিল্ডিং প্ল্যানের জন্য কাউকে খুঁজছি",
+    "বাড়ির ডিজাইনের জন্য ভালো আর্কিটেক্ট", "কনস্ট্রাকশন কোম্পানি খুঁজছি",
+    "বাড়ি নির্মাণের জন্য ভালো কোম্পানি খুঁজছি",
+    "building plan korate chai", "bari plan korate chai",
+    "architect khujchi", "architect dorkar", "structural engineer dorkar",
+    "rajuk approval korate chai", "bari design korate chai",
+    "building design korate chai", "bari bananor jonno engineer chai"
 ]
+SERVICE_CONTEXT = [
+    "architect", "architecture", "architectural", "building plan", "house plan",
+    "building design", "structural design", "structural engineer",
+    "construction consultancy", "construction company", "building construction",
+    "rajuk", "approval for building", "বিল্ডিং প্ল্যান", "বাড়ির প্ল্যান",
+    "বাড়ির নকশা", "বাড়ির ডিজাইন", "বিল্ডিং ডিজাইন", "আর্কিটেক্ট",
+    "স্থপতি", "স্ট্রাকচারাল", "কনস্ট্রাকশন", "বাড়ি নির্মাণ", "রাজউক",
+    "building plan korate", "architect khujchi", "structural engineer dorkar"
+]
+SHOPPING_EXCLUSIONS = [
+    "where can i buy", "where to buy", "where can i get", "shop", "shopping",
+    "outlet", "market", "showroom", "price of", "buy online", "overcoat",
+    "coat", "jacket", "hoodie", "school bag", "bag", "formal pant", "pant",
+    "shirt", "shoe", "shoes", "dress", "clothing", "rajlokkhi kothay pabo",
+    "uttara te kothay pabo", "কোথায় কিনব", "কোথায় পাব", "কোন দোকানে",
+    "দোকান", "শপিং", "জ্যাকেট", "হুডি", "ব্যাগ", "প্যান্ট", "জুতা",
+    "কাপড়", "ওভারকোট", "কেনাকাটা"
+]
+
 PROVIDER_SIGNALS = [
     "we provide", "we offer", "our services", "our projects",
     "our portfolio", "our recent projects", "contact us for",
@@ -101,33 +117,33 @@ def platform(url):
 
 
 
+
 def make_queries():
-    """
-    Two searches per scheduled run, Bangladesh-only with Dhaka emphasis.
-    Reddit is deliberately excluded from all search domains.
-    """
+    """Precision-first queries; no generic shopping/location phrases."""
     sites = "(site:facebook.com OR site:quora.com OR site:linkedin.com/posts OR site:linkedin.com/pulse)"
-    exclusions = "-reddit -jobs -hiring -vacancy -careers -portfolio -our-projects"
-    dhaka = '("Dhaka" OR "ঢাকা" OR "Uttara" OR "উত্তরা" OR "Gulshan" OR "Mirpur" OR "Dhanmondi" OR "Bashundhara" OR "Purbachal")'
+    exclusions = (
+        "-reddit -jobs -hiring -vacancy -careers -portfolio -our-projects "
+        "-shop -shopping -overcoat -jacket -hoodie -school-bag -clothing"
+    )
     bangla = (
         f'{sites} '
-        '("বিল্ডিং প্ল্যান করাতে চাই" OR "বাড়ি নির্মাণ করতে চাই" '
-        'OR "ভালো আর্কিটেক্ট কে" OR "ভালো এজেন্সি কোনটা" '
-        'OR "কেউ কি সাজেস্ট" OR "রাজউক অনুমোদন করাতে চাই" '
-        'OR "কোথায় পাব" OR "কাউকে খুঁজছি") '
-        f'{dhaka} Bangladesh {exclusions}'
+        '("বিল্ডিং প্ল্যান করাতে চাই" OR "বাড়ির প্ল্যান করাতে চাই" '
+        'OR "বাড়ির নকশা করাতে চাই" OR "বাড়ির ডিজাইন করাতে চাই" '
+        'OR "আর্কিটেক্ট খুঁজছি" OR "স্থপতি খুঁজছি" '
+        'OR "স্ট্রাকচারাল ইঞ্জিনিয়ার দরকার" OR "রাজউক অনুমোদন করাতে চাই" '
+        'OR "বিল্ডিং প্ল্যানের জন্য কাউকে খুঁজছি") '
+        f'Bangladesh {exclusions}'
     )
     english = (
         f'{sites} '
-        '("looking for an architect" OR "need a building plan" '
-        'OR "can anyone recommend an architect" '
-        'OR "planning to build a house" '
-        'OR "need a structural engineer" '
-        'OR "which agency is good" OR "where can I find an architect") '
-        f'{dhaka} Bangladesh {exclusions}'
+        '("looking for an architect" OR "need a structural engineer" '
+        'OR "need a building plan" OR "looking for a building designer" '
+        'OR "need help with RAJUK approval" '
+        'OR "planning to construct a building" '
+        'OR "architect required for house") '
+        f'Bangladesh {exclusions}'
     )
     return [bangla, english]
-
 
 
 def is_bangladesh_relevant(title, snippet, url):
@@ -141,49 +157,30 @@ def is_bangladesh_relevant(title, snippet, url):
         return False
     return any(term in text for term in BANGLADESH_TERMS)
 
+
 def score(title, snippet):
-    """
-    Strict buyer-only scoring.
-    Service keywords alone never qualify a result.
-    Provider/competitor pages are rejected unless the page also contains
-    a clear independent buyer request.
-    """
+    """Require explicit building-service context AND explicit buyer intent."""
     t = clean(title + " " + snippet).lower()
     service = [k for k in KEYWORDS if k.lower() in t]
+    service_context = [k for k in SERVICE_CONTEXT if k.lower() in t]
     intent = [k for k in BUY_INTENT if k.lower() in t]
     provider = [k for k in PROVIDER_SIGNALS if k.lower() in t]
+    shopping = [k for k in SHOPPING_EXCLUSIONS if k.lower() in t]
     info = [k for k in INFO_ONLY if k.lower() in t]
 
-    # No explicit buyer intent: do not save it, even if it mentions services.
-    if not intent:
-        return 0, "LOW", service, intent
+    if shopping or not service_context or not intent or provider or info:
+        return 0, "LOW", service, []
 
-    # Exclude competitors/providers unless a genuine buyer request is also visible.
-    # In this strict version, any provider language strongly reduces the score.
-    n = 48
-    n += min(24, len(service) * 8)
-    n += min(16, max(0, len(intent) - 1) * 8)
-
-    if any(x in t for x in [
-        "budget", "quotation", "estimate", "price", "cost",
-        "বাজেট", "খরচ", "টাকা", "কত লাগবে"
-    ]):
+    n = 65 + min(15, len(service_context) * 5)
+    if any(x in t for x in ["budget", "quotation", "estimate", "cost",
+                            "বাজেট", "খরচ", "কত লাগবে", "জমি", "কাঠা", "তলা"]):
         n += 8
     if any(x in t for x in DHAKA_TERMS):
-        n += 15  # Dhaka-first prioritization
+        n += 12
     elif any(x in t for x in BANGLADESH_TERMS):
-        n += 6   # Other Bangladesh locations remain secondary
-
-    if provider:
-        n -= 45
-    if info and not any(x in t for x in [
-        "i need", "looking for", "recommend", "করাতে চাই", "খুঁজছি",
-        "দরকার", "কে পারবেন", "কোথায় পাব"
-    ]):
-        n -= 30
-
-    n = max(0, min(100, n))
-    level = "HIGH" if n >= 75 else "MEDIUM" if n >= 55 else "LOW"
+        n += 5
+    n = min(100, n)
+    level = "HIGH" if n >= 80 else "MEDIUM" if n >= 65 else "LOW"
     return n, level, service, intent
 
 def public_contacts(text):

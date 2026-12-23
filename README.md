@@ -79,3 +79,8 @@ The collector runs two buyer-focused searches per execution: Bangla and English 
 ## Competitor public Google Sheets discovery
 
 A separate **manual-only** GitHub Actions workflow (`MARS Planning Competitor Public Sheet Discovery`) searches Google-indexed Sheets across Bangladesh architecture, building planning, structural design, engineering consultancy and construction firms. It reports candidate sheet URLs and snippets only. It does not bypass sharing permissions, open restricted sheets, or copy personal/customer records. Run it manually from the Actions tab; it is separate from the scheduled customer lead collector.
+
+
+## Precision-first buyer filtering
+
+A result must contain BOTH an explicit building/architecture/construction service context AND a specific buyer request. Generic phrases such as "কোথায় পাব" and "where can I find" are not sufficient. Retail-shopping language (clothing, bags, jackets, shops, etc.) is excluded. Provider advertising, job, course and informational results are rejected. The regression test checks six reported retail false positives and four genuine building-service examples.
